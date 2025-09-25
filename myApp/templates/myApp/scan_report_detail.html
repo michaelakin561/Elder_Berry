@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Scan Reports - {{ website.name }}</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .report-card { 
+            border: 1px solid #ddd; 
+            padding: 20px; 
+            margin-bottom: 20px; 
+            border-radius: 8px;
+            background: #fff;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .severity-critical { border-left: 5px solid #dc3545; }
+        .severity-high { border-left: 5px solid #fd7e14; }
+        .severity-medium { border-left: 5px solid #ffc107; }
+        .severity-low { border-left: 5px solid #28a745; }
+        .vulnerability-list { margin-top: 15px; }
+        .vulnerability-item { 
+            background: #f8f9fa; 
+            padding: 10px; 
+            margin: 10px 0; 
+            border-radius: 5px;
+            border-left: 3px solid #007bff;
+        }
+        .back-btn { 
+            display: inline-block; 
+            padding: 10px 20px; 
+            background: #007bff; 
+            color: white; 
+            text-decoration: none; 
+            border-radius: 5px; 
+            margin-bottom: 20px;
+        }
+        .summary-stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+            gap: 10px;
+            margin: 15px 0;
+        }
+        .stat-item {
+            text-align: center;
+            padding: 10px;
+            border-radius: 5px;
+            font-weight: bold;
+        }
+        .stat-critical { background: #f8d7da; color: #721c24; }
+        .stat-high { background: #fdebd0; color: #856404; }
+        .stat-medium { background: #fff3cd; color: #664d03; }
+        .stat-low { background: #d1e7dd; color: #0f5132; }
+    </style>
+</head>
+<body>
+    <a href="{% url 'website_list' %}" class="back-btn">← Back to Website List</a>
+    
+    <h1>Security Scan Reports for {{ website.name }}</h1>
+    <p><strong>Website URL:</strong> <a href="{{ website.url }}" target="_blank">{{ website.url }}</a></p>
+
+    {% if reports %}
+        {% for report in reports %}
+            <div class="report-card {% if report.risk == 'Critical' %}severity-critical{% elif report.risk == 'High' %}severity-high{% elif report.risk == 'Medium' %}severity-medium{% else %}severity-low{% endif %}">
+                <h3>📋 {{ report.alert }}</h3>
+                <p><strong>🕐 Scan Date:</strong> {{ report.scan_date|date:"F d, Y - H:i" }}</p>
+                <p><strong>🎯 Risk Level:</strong> 
+                    <span style="padding: 3px 8px; border-radius: 3px; color: white; background: 
+                        {% if report.risk == 'Critical' %}#dc3545{% elif report.risk == 'High' %}#fd7e14{% elif report.risk == 'Medium' %}#ffc107{% else %}#28a745{% endif %};">
+                        {{ report.risk }}
+                    </span>
+                </p>
+                <p><strong>🔍 Confidence:</strong> {{ report.confidence }}</p>
+                
+                {% if report.summary %}
+                    <p><strong>📝 Summary:</strong> {{ report.summary }}</p>
+                    
+                    <div class="summary-stats">
+                        <div class="stat-item stat-critical">
+                            <div>{{ report.critical_issues }}</div>
+                            <small>Critical</small>
+                        </div>
+                        <div class="stat-item stat-high">
+                            <div>{{ report.high_issues }}</div>
+                            <small>High</small>
+                        </div>
+                        <div class="stat-item stat-medium">
+                            <div>{{ report.medium_issues }}</div>
+                            <small>Medium</small>
+                        </div>
+                        <div class="stat-item stat-low">
+                            <div>{{ report.low_issues }}</div>
+                            <small>Low</small>
+                        </div>
+                    </div>
+                {% endif %}
+
+                {% if report.description %}
+                    <div style="margin: 15px 0;">
+                        <strong>📄 Description:</strong>
+                        <div style="background: #f8f9fa; padding: 10px; border-radius: 5px; margin-top: 5px;">
+                            {{ report.description|linebreaks }}
+                        </div>
+                    </div>
+                {% endif %}
+
+                {% if report.solution %}
+                    <div style="margin: 15px 0;">
+                        <strong>🔧 Recommended Solution:</strong>
+                        <div style="background: #d1e7dd; padding: 10px; border-radius: 5px; margin-top: 5px;">
+                            {{ report.solution|linebreaks }}
+                        </div>
+                    </div>
+                {% endif %}
+
+                {% if report.reference %}
+                    <div style="margin: 15px 0;">
+                        <strong>📚 References:</strong>
+                        <div style="background: #e2e3e5; padding: 10px; border-radius: 5px; margin-top: 5px;">
+                            {{ report.reference|linebreaks }}
+                        </div>
+                    </div>
+                {% endif %}
+
+                <div class="vulnerability-list">
+                    <h4>🚨 Detected Vulnerabilities:</h4>
+                    {% if report.vulnerabilities.all %}
+                        {% for vuln in report.vulnerabilities.all %}
+                            <div class="vulnerability-item">
+                                <strong>{{ vuln.severity }} Severity:</strong> {{ vuln.title }}<br>
+                                <p>{{ vuln.description }}</p>
+                                <em>🔗 Affected URL:</em> <a href="{{ vuln.affected_url }}" target="_blank">{{ vuln.affected_url }}</a>
+                            </div>
+                        {% endfor %}
+                    {% else %}
+                        <p><em>No specific vulnerabilities recorded for this scan.</em></p>
+                    {% endif %}
+                </div>
+            </div>
+        {% endfor %}
+    {% else %}
+        <div style="text-align: center; padding: 40px; background: #f8f9fa; border-radius: 8px;">
+            <h3>📭 No Scan Reports Available</h3>
+            <p>No security scan reports have been generated for this website yet.</p>
+            <a href="{% url 'website_list' %}" style="color: #007bff;">Go back and start your first scan</a>
+        </div>
+    {% endif %}
+</body>
+</html>

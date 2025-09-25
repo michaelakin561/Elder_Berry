@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Website List</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .scan-btn { padding: 8px 16px; background: #28a745; color: white; border: none; cursor: pointer; margin: 5px; }
+        .scan-btn:hover { background: #218838; }
+        .scan-btn:disabled { background: #6c757d; cursor: not-allowed; }
+        .website-item { border: 1px solid #ddd; padding: 15px; margin: 10px 0; border-radius: 5px; }
+        .status { font-weight: bold; color: #007bff; }
+        .report { background: #f8f9fa; padding: 10px; margin: 10px 0; border-left: 3px solid #007bff; }
+        .risk-high { border-left-color: #dc3545; }
+        .risk-medium { border-left-color: #ffc107; }
+        .risk-low { border-left-color: #28a745; }
+        .risk-critical { border-left-color: #721c24; }
+        .scanner-badge { 
+            background: #6f42c1; 
+            color: white; 
+            padding: 2px 8px; 
+            border-radius: 12px; 
+            font-size: 0.8em; 
+            margin-left: 10px; 
+        }
+    </style>
+</head>
+<body>
+    <!-- Add CSRF token for JavaScript to access -->
+    {% csrf_token %}
+    
+    <h1>Mide Website Vulnerability Scanner <span class="scanner-badge">Powered by Nikto</span></h1>
+    <div style="background: #e9ecef; padding: 15px; border-radius: 5px; margin-bottom: 20px;">
+        <h3>Add New Website</h3>
+        <form method="POST" action="{% url 'add_website' %}">
+            {% csrf_token %}
+            <input type="text" name="name" placeholder="Website Name" required style="padding: 8px; margin: 5px;">
+            <input type="url" name="url" placeholder="https://example.com" required style="padding: 8px; margin: 5px;">
+            <button type="submit" style="padding: 8px 16px; background: #007bff; color: white; border: none;">Add Website</button>
+        </form>
+    </div>
+
+    <h2>Your Registered Websites</h2>
+    {% if websites %}
+        {% for site in websites %}
+        <div class="website-item">
+            <h3>{{ site.name }}</h3>
+            <p><strong>URL:</strong> {{ site.url }}</p>
+            <p><strong>Added:</strong> {{ site.date_added|date:"M d, Y H:i" }}</p>
+            
+            <button class="scan-btn" onclick="startScan({{ site.id }})" id="scan-btn-{{ site.id }}">
+                Start Nikto Security Scan
+            </button>
+            <p id="status-{{ website.id }}">Status: Not started</p>
+            <a href="{% url 'scan_reports' site.id %}" style="margin-left: 10px;">View All Reports</a>
+            
+            <div id="status-{{ site.id }}" class="status"></div>
+
+            <h4>Recent Scan Reports:</h4>
+            {% if site.scan_reports.all %}
+                {% for report in site.scan_reports.all|slice:":3" %}
+                    <div class="report {% if report.risk == 'Critical' %}risk-critical{% elif report.risk == 'High' %}risk-high{% elif report.risk == 'Medium' %}risk-medium{% else %}risk-low{% endif %}">
+                        <p><strong>Alert:</strong> {{ report.alert }}</p>
+                        <p><strong>Risk Level:</strong> {{ report.risk }}</p>
+                        <p><strong>Confidence:</strong> {{ report.confidence }}</p>
+                        {% if report.description %}
+                            <p><strong>Description:</strong> {{ report.description|truncatewords:20 }}</p>
+                        {% endif %}
+                        <p><strong>Scan Date:</strong> {{ report.scan_date|date:"M d, Y H:i" }}</p>
+                        {% if report.scanner_type %}
+                            <p><strong>Scanner:</strong> {{ report.scanner_type|title }}</p>
+                        {% endif %}
+                    </div>
+                {% endfor %}
+                {% if site.scan_reports.count > 3 %}
+                    <p><em>... and {{ site.scan_reports.count|add:-3 }} more reports</em></p>
+                {% endif %}
+            {% else %}
+                <p><em>No scan reports yet. Click "Start Nikto Security Scan" to begin.</em></p>
+            {% endif %}
+        </div>
+        {% endfor %}
+    {% else %}
+        <p>No websites registered yet. Add your first website above to start scanning!</p>
+    {% endif %}
+
+    <script>
+    // Get CSRF token - improved method
+    function getCSRFToken() {
+        const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]');
+        if (csrfToken) {
+            return csrfToken.value;
+        }
+
+        const cookieValue = document.cookie
+            .split('; ')
+            .find(row => row.startsWith('csrftoken='))
+            ?.split('=')[1];
+
+        return cookieValue || '';
+    }
+
+    function startScan(websiteId) {
+        const statusDiv = document.getElementById("status-" + websiteId);
+        const scanBtn = document.getElementById("scan-btn-" + websiteId);
+
+        statusDiv.innerHTML = "🔄 Initializing Nikto security scan...";
+        scanBtn.disabled = true;
+        scanBtn.textContent = "Running Nikto Scan...";
+
+        const csrfToken = getCSRFToken();
+
+        fetch(`/api/websites/${websiteId}/scan/`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrfToken
+            }
+        })
+        .then(response => {
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+            return response.json();
+        })
+        .then(data => {
+            if (data.error) {
+                statusDiv.innerHTML = `❌ Error: ${data.error}`;
+                statusDiv.style.color = "#dc3545";
+            } else {
+                statusDiv.innerHTML = `✅ ${data.message}`;
+                statusDiv.style.color = "#28a745";
+
+                if (data.summary) {
+                    statusDiv.innerHTML += `<br>📊 Nikto Summary: ${data.summary.critical} Critical, ${data.summary.high} High, ${data.summary.medium} Medium, ${data.summary.low} Low`;
+                }
+
+                // Start polling for report availability
+                pollScanResults(websiteId, statusDiv);
+            }
+        })
+        .catch(err => {
+            statusDiv.innerHTML = `❌ Nikto scan failed: ${err.message}`;
+            statusDiv.style.color = "#dc3545";
+            console.error("Nikto scan failed:", err);
+        })
+        .finally(() => {
+            setTimeout(() => {
+                scanBtn.disabled = false;
+                scanBtn.textContent = "Start Nikto Security Scan";
+            }, 2000);
+        });
+    }
+
+    function pollScanResults(websiteId, statusDiv) {
+        let attempts = 0;
+        const maxAttempts = 30; // poll for 3 minutes (30 × 6s)
+        statusDiv.innerHTML = "🔄 Nikto scan in progress...";
+        const interval = setInterval(() => {
+            attempts++;
+
+            fetch(`/api/websites/${websiteId}/scan_reports/`)
+                .then(response => response.json())
+                .then(data => {
+                    if (data.length > 0) {
+                        clearInterval(interval);
+                        const latest = data[0];
+                        statusDiv.innerHTML = `✅ Scan Complete: <a href="/scan_reports/${websiteId}/">View Report</a><br>🕵️ ${data.length} reports found.`;
+                        statusDiv.style.color = "#28a745";
+                    } else if (attempts >= maxAttempts) {
+                        clearInterval(interval);
+                        statusDiv.innerHTML = '⚠️ Scan timeout or still running. Please refresh later.';
+                        statusDiv.style.color = "#ffc107";
+                    } else {
+                        statusDiv.innerHTML = `🔄 Nikto scan in progress${'.'.repeat(attempts % 4)}`;
+                    }
+                })
+                .catch(err => {
+                    clearInterval(interval);
+                    statusDiv.innerHTML = `❌ Failed to check scan status: ${err.message}`;
+                    statusDiv.style.color = "#dc3545";
+                    console.error("Polling error:", err);
+                });
+
+        }, 6000); // every 6 seconds
+    }
+</script>
+
+</body>
+</html>

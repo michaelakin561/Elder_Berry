@@ -1,0 +1,9 @@
++ Target IP:          123.456.78.90
++ Target Hostname:    www.example.com
++ Target Port:        80
++ Start Time:         2025-06-19 02:00:00
++ Server: Apache/2.4.49 (Unix)
++ The anti-clickjacking X-Frame-Options header is not present.
++ The X-XSS-Protection header is not defined. This header can hint to the user agent to protect against some forms of XSS
++ OSVDB-3092: /admin/: This might be an administrative login page
++ End Time:           2025-06-19 02:00:30

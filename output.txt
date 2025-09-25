@@ -1,0 +1,7 @@
+- Nikto v2.1.5/2.1.5
++ Target Host: www.lcu.edu.ng
++ Target Port: 443
++ GET /: The anti-clickjacking X-Frame-Options header is not present.
++ -9392: GET /userinfo.php?uid=1;: /userinfo.php?uid=1;: Xoops portal gives detailed error messages including SQL syntax and may allow an exploit.
++ -3092: GET /css: /css: This might be interesting...
++ -3092: GET /js: /js: This might be interesting...

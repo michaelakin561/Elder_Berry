@@ -1,0 +1,9 @@
+Django>=4.0.0
+djangorestframework>=3.14.0
+django-cors-headers>=3.13.0
+
+# Remove ZAP-related dependencies:
+# python-owasp-zap-v2.4  # Remove this line
+
+# System dependencies (install separately):
+# nikto (install via package manager)
